@@ -115,21 +115,8 @@ function registerOrder({ client, guildId, voiceChannel, textChannel, callerId, c
       // Cek apakah si penyuruh sudah ada di VC
       const callerPresent = currentVc.members?.has(callerId);
       if (!callerPresent) {
-        // Penyuruh tidak masuk selama 5 menit -> kirim komplain & leave
-        const complaint = naturalTyping.humanizeTyping(pick(TIMEOUT_TEMPLATES)(channelName, displayName));
-        if (textChannel && typeof textChannel.send === 'function') {
-          await textChannel.send({ content: complaint, allowedMentions: { repliedUser: false } }).catch(() => {});
-          storage.addHistory(textChannel.id, {
-            id: `waiter_${Date.now()}`,
-            channelId: textChannel.id,
-            userId: client.user.id,
-            authorName: 'Callista',
-            content: complaint,
-            timestamp: Date.now(),
-            isBot: true
-          });
-        }
-        console.log(`[VOICE_WAITER] 5 menit timeout nunggu ${displayName} di #${channelName}. Leaving VC.`);
+        // Penyuruh tidak masuk selama 5 menit -> leave VC diam-diam tanpa komplain di chat
+        console.log(`[VOICE_WAITER] 5 menit timeout nunggu ${displayName} di #${channelName}. Leaving VC silently.`);
         voiceUtils.leaveVoice(guildId, client.user.id);
       }
     } catch (e) {

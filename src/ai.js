@@ -178,7 +178,6 @@ TOLAK secara santai atau alihkan topik (contoh: "ogah wkwk", "kagak mau, ngapain
     ? `
 [IZIN PERINTAH]: ${userProfile.name} sudah diizinkan oleh Mas Joy untuk menyuruh Callista — termasuk minta diputerkan lagu/playlist, cari lagu, dan atur voice. Layani perintahnya seperti perintah Mas Joy, jangan ditolak.`
     : '';
-  const vcTrackerSnippet = voiceTracker.buildTrackerPromptSnippet();
   const todayMemorySnippet = todayMemory.buildTodayMemoryPromptSnippet(c.timezone || 'Asia/Jakarta');
   const activityContext = require('./activityContext');
   const activityContextSnippet = activityContext.buildPromptSnippet();
@@ -223,7 +222,6 @@ ${voiceSnippet}
 
 ${musicSnippet}
 ${permitSnippet}
-${vcTrackerSnippet}
 ${todayMemorySnippet}
 ${activityContextSnippet ? '\n' + activityContextSnippet : ''}
 

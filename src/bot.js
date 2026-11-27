@@ -1383,44 +1383,9 @@ async function processBurst(channelId, client) {
     return;
   }
 
-  // Skenario B: Obrolan TENTANG Callista (hanya membicarakannya sebagai orang ketiga)
+  // Skenario B: Obrolan TENTANG Callista (orang ketiga) -> diam saja, jangan menyela obrolan orang
   if (classification.target === 'ABOUT_CALLISTA') {
-    if (!classification.isSensitiveExistence) {
-      // Tidak sensitif -> Callista tidak kepedean, tetap diam (SILENCE)
-      console.log(`[OUTPUT] [${channelLabel}] SILENCE (Talking about Callista without sensitive trigger, remaining silent)`);
-      return;
-    }
-
-    // SKENARIO 1: Sensitif (meragukan eksistensinya / dibilang bot / hal jelek) -> Menyerobot protokol!
-    console.log(`[PROTOCOL BREACH] [${channelLabel}] Skenario 1: Sensitive existence detected -> Callista interrupts without reply!`);
-    const clarifyResult = await ai.generateClarificationResponse(history, messages, userProfile);
-    if (!clarifyResult || !clarifyResult.messages || clarifyResult.messages.length === 0) {
-      console.log(`[OUTPUT] [${channelLabel}] No clarification generated.`);
-      return;
-    }
-
-    const rawClarify = clarifyResult.messages[0];
-    const clarifyText = naturalTyping.humanizeTyping(rawClarify);
-    if (lastDiscordMessage.channel.sendTyping) {
-      await lastDiscordMessage.channel.sendTyping();
-    }
-    await sleep(600);
-
-    // Di-sela TANPA reply siapapun (kirim biasa ke channel)
-    console.log(`[OUTPUT] [${channelLabel}] Sela tanpa reply (SKENARIO 1): "${clarifyText}"`);
-    const sentMsg = await lastDiscordMessage.channel.send(clarifyText);
-
-    storage.addHistory(channelId, {
-      id: sentMsg.id,
-      channelId,
-      userId: client.user.id,
-      authorName: config.name || 'Callista',
-      content: clarifyText,
-      timestamp: sentMsg.createdTimestamp,
-      isBot: true
-    });
-
-    // PENTING: JANGAN set conversation focus! Supaya kalau orang lain lanjut ngobrol sesama mereka, Callista tidak ikut campur lagi.
+    console.log(`[OUTPUT] [${channelLabel}] SILENCE (Talking about Callista, remaining silent)`);
     return;
   }
 
@@ -1435,16 +1400,7 @@ async function processBurst(channelId, client) {
     const authorId = lastDiscordMessage.author.id;
     const authorName = lastDiscordMessage.author.displayName || lastDiscordMessage.author.username;
 
-    // 1. Tampung pesan ke antrian sesi kelas (maksimal 10 pesan terakhir)
-    classSessionManager.enqueueMessage(session.sessionKey, session, {
-      channelId,
-      userId: authorId,
-      username: authorName,
-      content: lastMsg.content,
-      timestamp: Date.now(),
-    });
-
-    // 2. Kirim 1 template pemberitahuan jika user belum diberi tahu di sesi kelas ini
+    // Kirim 1 template pemberitahuan jika user belum diberi tahu di sesi kelas ini (tanpa antrean/balasan susulan)
     if (!classSessionManager.hasBeenNotified(session.sessionKey, authorId)) {
       const template = collegeRoadmap.getRandomClassTemplate(session.courseName);
       const replyText = naturalTyping.humanizeTyping(template);
@@ -2399,17 +2355,7 @@ function startBot(token) {
       voiceTracker.scanOnStartup(client).catch(err => {
         console.error('[VC_TRACKER] Startup scan error:', err.message);
       });
-      const cfg = storage.getConfig();
-      classSessionManager.checkAndFlushSessions(client, cfg.timezone || 'Asia/Jakarta').catch(err => {
-        console.error('[CLASS_MANAGER] Startup flush error:', err.message);
-      });
     }, 3000);
-
-    // Periodic check setiap 30 detik untuk memproses pesan pending saat kelas berakhir
-    setInterval(() => {
-      const cfg = storage.getConfig();
-      classSessionManager.checkAndFlushSessions(client, cfg.timezone || 'Asia/Jakarta').catch(() => {});
-    }, 30000);
 
     // Background Context Synthesizer (Episodic Context Distillation):
     // Cek berkala di latar belakang apakah ada akumulasi obrolan baru (threshold >= 15).

@@ -684,46 +684,14 @@ async function handleAloneTimeout(client, guildId) {
   const humans = [...currentVc.members.values()].filter(m => !m.user?.bot);
   if (humans.length > 0) return; // Sudah ada orang lagi, batal
 
-  console.log(`[VC_TRACKER] Callista sendirian cukup lama di #${currentVc.name}, keluar secara otomatis...`);
-  recordAloneIncident(guildId, currentVc.name);
+  console.log(`[VC_TRACKER] Callista sendirian cukup lama di #${currentVc.name}, keluar secara diam-diam...`);
 
-  // Cabut dari VC
+  // Cabut dari VC tanpa mengirim keluhan ke text channel
   voiceUtils.leaveVoice(guildId, client.user?.id);
   try {
     const musicPlayer = require('./musicPlayer');
     musicPlayer.stopMusic(guildId).catch(() => {});
   } catch (e) {}
-
-  const textChannel = findGeneralTextChannel(currentVc.guild);
-  if (textChannel) {
-    const aloneComplaints = [
-      `ditinggal sendirian di VC bjir... sepi bgt, cabut ah wkwk`,
-      `pada kemana dah, malah ninggalin gue sendirian di VC. cabut dulu ya 😭`,
-      `dih kosong melompong... ngapain gue bengong sendiri di sini, cabut ah wkwk`,
-      `<@${MAS_JOY_ID}> mas joyy aku ditinggal sendirian di VC lama bgt, cabut dulu ah sepi 😭`,
-    ];
-    const msg = aloneComplaints[Math.floor(Math.random() * aloneComplaints.length)];
-
-    try {
-      const sent = await textChannel.send({
-        content: msg,
-        allowedMentions: { users: [MAS_JOY_ID] }
-      });
-      const config = storage.getConfig() || {};
-      storage.addHistory(textChannel.id, {
-        id: sent.id,
-        channelId: textChannel.id,
-        userId: client.user.id,
-        authorName: config.name || 'Callista',
-        content: msg,
-        timestamp: sent.createdTimestamp,
-        isBot: true,
-      });
-      console.log(`[VC_TRACKER] Sent alone complaint to #${textChannel.name}: "${msg}"`);
-    } catch (e) {
-      console.error('[VC_TRACKER] Gagal kirim pesan alone complaint:', e.message);
-    }
-  }
 }
 
 /**
@@ -780,63 +748,13 @@ async function handleVoiceStateUpdate(oldState, newState, client) {
       clearTimeout(aloneTimers.get(guildId));
       aloneTimers.delete(guildId);
     }
-
-    const wasExpected = voiceUtils.isExpectedLeave(guildId);
-    if (!wasExpected) {
-      console.warn(`[VC_TRACKER] Callista di-disconnect paksa dari #${oldState.channel?.name || 'VC'}!`);
-      await handleForcedDisconnect(client, oldState.guild, oldState.channel);
-    }
     return;
-  }
-
-  // 2. Cek voice channel baru jika ada yang join / switch
-  if (newState.channel) {
-    const member = newState.member;
-    const isFreshJoin = !oldState.channelId;
-    // Guard: jika user permit baru join ke VC yang SUDAH ada bot lain sejak awal,
-    // maka user tersebut tidak membawa bot — jangan dianggap selingkuh.
-    let skipJealousy = false;
-    if (member && isFreshJoin && !member.user?.bot && member.id !== MAS_JOY_ID && permissionStore.isPermitted(member.id)) {
-      const hadOtherBotBefore = newState.channel.members.some(
-        m => m.user?.bot && m.id !== client.user.id
-      );
-      if (hadOtherBotBefore) {
-        skipJealousy = true;
-        console.log(`[VC_TRACKER] ${member.displayName} join VC yang sudah ada bot lain — bukan selingkuh, lewati jealousy.`);
-      }
-    }
-    if (!skipJealousy) {
-      await handleVoiceChannelCheck(client, newState.channel);
-    }
   }
 
   // Cek apakah ada interaksi dengan voiceOrderWaiter (penyuruh masuk atau orang lain yang nimbrung)
   await voiceOrderWaiter.handleVoiceStateUpdate(oldState, newState, client);
 
-  // 3. Cek apakah target atau bot keluar dari oldChannel
-  if (oldState.channel && oldState.channelId !== newState.channelId) {
-    const oldChannel = oldState.channel;
-    const targetMember = findTargetMember(oldChannel);
-    const otherBot = findOtherBot(oldChannel, client.user.id);
-
-    const state = loadState();
-    for (const [userId, uData] of Object.entries(state.users)) {
-      if (uData.activeSession && (!targetMember || targetMember.id === userId || !otherBot)) {
-        resetSession(userId);
-        console.log(`[VC_TRACKER] Session ended for user ${userId} in #${oldChannel.name}`);
-
-        if (oldChannel.members?.has(client.user.id)) {
-          const nonBots = [...oldChannel.members.values()].filter(m => !m.user?.bot);
-          if (!targetMember || nonBots.length === 0) {
-            voiceUtils.leaveVoice(oldChannel.guild.id, client.user.id);
-            console.log(`[VC_TRACKER] Callista left #${oldChannel.name} as target departed`);
-          }
-        }
-      }
-    }
-  }
-
-  // 4. Periksa apakah Callista sendirian di VC
+  // 2. Periksa apakah Callista sendirian di VC
   if (guildId) {
     checkAloneStatus(client, guildId);
   }
@@ -851,26 +769,7 @@ async function scanOnStartup(client) {
   console.log('[VC_TRACKER] Memindai Voice Channel & membersihkan anomali chat saat startup...');
 
   for (const guild of client.guilds.cache.values()) {
-    // 1. Bersihkan pesan anomali di channel teks
-    const textChannels = guild.channels.cache.filter(c => c.isTextBased?.() && !c.isVoiceBased?.() && !c.isThread?.());
-    for (const tc of textChannels.values()) {
-      if (tc.id === '705088409420431454' || tc.id === '833197124208427011' || /general|utama|chat/i.test(tc.name)) {
-        await cleanupAnomalyMessages(tc, client);
-      }
-    }
-
-    // 2. Pindai VC
-    const voiceChannels = guild.channels.cache.filter(c => c.isVoiceBased?.());
-    for (const vc of voiceChannels.values()) {
-      const target = findTargetMember(vc);
-      const bot = findOtherBot(vc, client.user.id);
-      if (target && bot) {
-        console.log(`[VC_TRACKER] Ditemukan target aktif ${target.displayName} + bot ${bot.displayName} di #${vc.name} saat startup`);
-        await handleVoiceChannelCheck(client, vc);
-      }
-    }
-
-    // 3. Cek apakah Callista sendirian di VC
+    // Cek apakah Callista sendirian di VC
     checkAloneStatus(client, guild.id);
   }
 }

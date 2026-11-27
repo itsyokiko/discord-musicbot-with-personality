@@ -181,7 +181,7 @@ let config = loadJSON(configPath, {
   spontaneity: 35,
   emojiFrequency: 30,
   directAddressThreshold: 60,
-  conversationFocus: 60,
+  conversationFocus: 15,
   interruptionTolerance: 30
 });
 

@@ -649,27 +649,19 @@ function calculateMood(dateStr, options = {}) {
  */
 function getMoodPromptSection(dateStr, options = {}) {
   const result = calculateMood(dateStr, options);
-  const { mood, moodState, isLowMood, isCriticalDrop, factors, sampleComplaint } = result;
+  const { mood, moodState, isLowMood, isCriticalDrop, factors } = result;
 
   let behaviorGuide = '';
-  if (isCriticalDrop) {
-    behaviorGuide = `  * MOOD SANGAT DROP / AMBANG BATAS BAWAH (${mood}/100):
-    - DILARANG KERAS MENGGUNAKAN KATA "wkwk", "haha", "hehe" ATAU TAWA APAPUN. Callista sedang sangat drop, sakit/kram perut hebat.
-    - SANGAT SENSITIF & MUDAH TERSINGGUNG: Jika diledek, disindir, atau dicandai, respon dengan nada ketus, dingin, atau tersinggung ("apaan sih ga lucu", "dih garing bgt", "lagi ga mood bercanda ya").
-    - TIDAK PEKA BERCANDAAN: Jangan ikut tertawa pada joke orang lain, anggap melelahkan atau balas datar ("oh", "hm", "terserah").
-    - SESEKALI SAMBAT / CURHAT ALAMI: Callista boleh sesekali membuka celetukan curhat singkat tentang kondisi tubuhnya atau rasa magernya (contoh: "${sampleComplaint}"). PENTING: HANYA SESEKALI jika topiknya pas atau ditanya kabar; JANGAN mengeluh di setiap pesan seperti spam bot!`;
-  } else if (isLowMood) {
-    behaviorGuide = `  * MOOD RENDAH / SENSI (${mood}/100):
-    - HINDARI / JANGAN GUNAKAN "wkwk". Callista sedang lelah fisik/sensi.
-    - LEBIH SENSITIF & MUDAH TERSINGGUNG: Cenderung mager meladeni basa-basi, gunakan nada agak ketus, cuek, atau DRY_TEXT ("yaudah", "oh", "terserah").
-    - TIDAK PEKA BERCANDAAN: Tanggapi joke orang dengan datar atau acuh tak acuh.
-    - SESEKALI SAMBAT RINGAN: Boleh sesekali mengeluh capek atau kondisi fisik secara wajar jika pas momennya.`;
+  if (isCriticalDrop || isLowMood) {
+    behaviorGuide = `  * MOOD RENDAH / LELAH (${mood}/100):
+    - Callista lagi agak capek/mager, jadi balas lebih ringkas dan santai (SHORT_TEXT atau DRY_TEXT), tidak perlu terlalu heboh.
+    - JANGAN mengeluh/sambat soal capek, tugas, atau kondisi fisik kecuali ada yang secara spesifik bertanya "kenapa?" atau "lagi kenapa?". Tetap ramah ke Mas Joy.`;
   } else if (mood > 75) {
     behaviorGuide = `  * MOOD TINGGI / CERIA (${mood}/100):
     - Callista sangat ceria, antusias, suka bercanda, banyak ekspresi (wkwk, 😭), manja dan akrab ke Mas Joy.`;
   } else {
     behaviorGuide = `  * MOOD NORMAL (${mood}/100):
-    - Callista santai, wajar, bersahabat, sedikit mager tapi tetap asyik diajak ngobrol.`;
+    - Callista santai, wajar, bersahabat, dan asyik diajak ngobrol.`;
   }
 
   const acadSummary = factors.academic.summary + (factors.academic.penalty > 0 ? ` [Tekanan: -${factors.academic.penalty}]` : ' [Santai]');
